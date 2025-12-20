@@ -204,7 +204,8 @@ void user_vm_map(pagetable_t page_dir, uint64 va, uint64 size, uint64 pa, int pe
 // unmap virtual address [va, va+size] from the user app.
 // reclaim the physical pages if free!=0
 //
-void user_vm_unmap(pagetable_t page_dir, uint64 va, uint64 size, int free) {
+void user_vm_unmap(pagetable_t page_dir, uint64 va, uint64 size, int free)
+{
   // TODO (lab2_2): implement user_vm_unmap to disable the mapping of the virtual pages
   // in [va, va+size], and free the corresponding physical pages used by the virtual
   // addresses when if 'free' (the last parameter) is not zero.
@@ -212,6 +213,17 @@ void user_vm_unmap(pagetable_t page_dir, uint64 va, uint64 size, int free) {
   // (use free_page() defined in pmm.c) the physical pages. lastly, invalidate the PTEs.
   // as naive_free reclaims only one page at a time, you only need to consider one page
   // to make user/app_naive_malloc to behave correctly.
-  panic( "You have to implement user_vm_unmap to free pages using naive_free in lab2_2.\n" );
+  uint64 first, last;
+  pte_t *pte;
 
+  for (first = ROUNDDOWN(va, PGSIZE), last = ROUNDDOWN(va + size - 1, PGSIZE);
+       first <= last; first += PGSIZE)
+  {
+    if ((pte = page_walk(page_dir, first, 0)) == 0)
+      return;
+    uint64 pa = PTE2PA(*pte);
+    if (free)
+      free_page((void *)pa);
+    *pte = *pte & (~PTE_V);
+  }
 }
