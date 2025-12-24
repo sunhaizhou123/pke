@@ -18,17 +18,20 @@
 //
 // initialize file system
 //
-void fs_init(void) {
+void fs_init(void)
+{
   // initialize the vfs
   vfs_init();
 
   // register hostfs and mount it as the root
-  if( register_hostfs() < 0 ) panic( "fs_init: cannot register hostfs.\n" );
+  if (register_hostfs() < 0)
+    panic("fs_init: cannot register hostfs.\n");
   struct device *hostdev = init_host_device("HOSTDEV");
   vfs_mount("HOSTDEV", MOUNT_AS_ROOT);
 
   // register and mount rfs
-  if( register_rfs() < 0 ) panic( "fs_init: cannot register rfs.\n" );
+  if (register_rfs() < 0)
+    panic("fs_init: cannot register rfs.\n");
   struct device *ramdisk0 = init_rfs_device("RAMDISK0");
   rfs_format_dev(ramdisk0);
   vfs_mount("RAMDISK0", MOUNT_DEFAULT);
@@ -38,12 +41,13 @@ void fs_init(void) {
 // initialize a proc_file_management data structure for a process.
 // return the pointer to the page containing the data structure.
 //
-proc_file_management *init_proc_file_management(void) {
+proc_file_management *init_proc_file_management(void)
+{
   proc_file_management *pfiles = (proc_file_management *)alloc_page();
   pfiles->cwd = vfs_root_dentry; // by default, cwd is the root
   pfiles->nfiles = 0;
 
-  for (int fd = 0; fd < MAX_FILES; ++fd)
+  for (int fd = 0; fd < PKE_MAX_OPEN_FILES; ++fd)
     pfiles->opened_files[fd].status = FD_NONE;
 
   sprint("FS: created a file management struct for a process.\n");
@@ -54,7 +58,8 @@ proc_file_management *init_proc_file_management(void) {
 // reclaim the open-file management data structure of a process.
 // note: this function is not used as PKE does not actually reclaim a process.
 //
-void reclaim_proc_file_management(proc_file_management *pfiles) {
+void reclaim_proc_file_management(proc_file_management *pfiles)
+{
   free_page(pfiles);
   return;
 }
@@ -63,15 +68,19 @@ void reclaim_proc_file_management(proc_file_management *pfiles) {
 // get an opened file from proc->opened_file array.
 // return: the pointer to the opened file structure.
 //
-struct file *get_opened_file(int fd) {
+struct file *get_opened_file(int fd)
+{
   struct file *pfile = NULL;
 
   // browse opened file list to locate the fd
-  for (int i = 0; i < MAX_FILES; ++i) {
-    pfile = &(current->pfiles->opened_files[i]);  // file entry
-    if (i == fd) break;
+  for (int i = 0; i < PKE_MAX_OPEN_FILES; ++i)
+  {
+    pfile = &(current->pfiles->opened_files[i]); // file entry
+    if (i == fd)
+      break;
   }
-  if (pfile == NULL) panic("do_read: invalid fd!\n");
+  if (pfile == NULL)
+    panic("do_read: invalid fd!\n");
   return pfile;
 }
 
@@ -79,18 +88,23 @@ struct file *get_opened_file(int fd) {
 // open a file named as "pathname" with the permission of "flags".
 // return: -1 on failure; non-zero file-descriptor on success.
 //
-int do_open(char *pathname, int flags) {
+int do_open(char *pathname, int flags)
+{
   struct file *opened_file = NULL;
-  if ((opened_file = vfs_open(pathname, flags)) == NULL) return -1;
+  if ((opened_file = vfs_open(pathname, flags)) == NULL)
+    return -1;
 
   int fd = 0;
-  if (current->pfiles->nfiles >= MAX_FILES) {
+  if (current->pfiles->nfiles >= PKE_MAX_OPEN_FILES)
+  {
     panic("do_open: no file entry for current process!\n");
   }
   struct file *pfile;
-  for (fd = 0; fd < MAX_FILES; ++fd) {
+  for (fd = 0; fd < PKE_MAX_OPEN_FILES; ++fd)
+  {
     pfile = &(current->pfiles->opened_files[fd]);
-    if (pfile->status == FD_NONE) break;
+    if (pfile->status == FD_NONE)
+      break;
   }
 
   // initialize this file structure
@@ -104,10 +118,12 @@ int do_open(char *pathname, int flags) {
 // read content of a file ("fd") into "buf" for "count".
 // return: actual length of data read from the file.
 //
-int do_read(int fd, char *buf, uint64 count) {
+int do_read(int fd, char *buf, uint64 count)
+{
   struct file *pfile = get_opened_file(fd);
 
-  if (pfile->readable == 0) panic("do_read: no readable file!\n");
+  if (pfile->readable == 0)
+    panic("do_read: no readable file!\n");
 
   char buffer[count + 1];
   int len = vfs_read(pfile, buffer, count);
@@ -120,10 +136,12 @@ int do_read(int fd, char *buf, uint64 count) {
 // write content ("buf") whose length is "count" to a file "fd".
 // return: actual length of data written to the file.
 //
-int do_write(int fd, char *buf, uint64 count) {
+int do_write(int fd, char *buf, uint64 count)
+{
   struct file *pfile = get_opened_file(fd);
 
-  if (pfile->writable == 0) panic("do_write: cannot write file!\n");
+  if (pfile->writable == 0)
+    panic("do_write: cannot write file!\n");
 
   int len = vfs_write(pfile, buf, count);
   return len;
@@ -132,7 +150,8 @@ int do_write(int fd, char *buf, uint64 count) {
 //
 // reposition the file offset
 //
-int do_lseek(int fd, int offset, int whence) {
+int do_lseek(int fd, int offset, int whence)
+{
   struct file *pfile = get_opened_file(fd);
   return vfs_lseek(pfile, offset, whence);
 }
@@ -140,7 +159,8 @@ int do_lseek(int fd, int offset, int whence) {
 //
 // read the vinode information
 //
-int do_stat(int fd, struct istat *istat) {
+int do_stat(int fd, struct istat *istat)
+{
   struct file *pfile = get_opened_file(fd);
   return vfs_stat(pfile, istat);
 }
@@ -148,7 +168,8 @@ int do_stat(int fd, struct istat *istat) {
 //
 // read the inode information on the disk
 //
-int do_disk_stat(int fd, struct istat *istat) {
+int do_disk_stat(int fd, struct istat *istat)
+{
   struct file *pfile = get_opened_file(fd);
   return vfs_disk_stat(pfile, istat);
 }
@@ -156,7 +177,8 @@ int do_disk_stat(int fd, struct istat *istat) {
 //
 // close a file
 //
-int do_close(int fd) {
+int do_close(int fd)
+{
   struct file *pfile = get_opened_file(fd);
   return vfs_close(pfile);
 }
@@ -165,17 +187,21 @@ int do_close(int fd) {
 // open a directory
 // return: the fd of the directory file
 //
-int do_opendir(char *pathname) {
+int do_opendir(char *pathname)
+{
   struct file *opened_file = NULL;
-  if ((opened_file = vfs_opendir(pathname)) == NULL) return -1;
+  if ((opened_file = vfs_opendir(pathname)) == NULL)
+    return -1;
 
   int fd = 0;
   struct file *pfile;
-  for (fd = 0; fd < MAX_FILES; ++fd) {
+  for (fd = 0; fd < PKE_MAX_OPEN_FILES; ++fd)
+  {
     pfile = &(current->pfiles->opened_files[fd]);
-    if (pfile->status == FD_NONE) break;
+    if (pfile->status == FD_NONE)
+      break;
   }
-  if (pfile->status != FD_NONE)  // no free entry
+  if (pfile->status != FD_NONE) // no free entry
     panic("do_opendir: no file entry for current process!\n");
 
   // initialize this file structure
@@ -188,7 +214,8 @@ int do_opendir(char *pathname) {
 //
 // read a directory entry
 //
-int do_readdir(int fd, struct dir *dir) {
+int do_readdir(int fd, struct dir *dir)
+{
   struct file *pfile = get_opened_file(fd);
   return vfs_readdir(pfile, dir);
 }
@@ -196,14 +223,16 @@ int do_readdir(int fd, struct dir *dir) {
 //
 // make a new directory
 //
-int do_mkdir(char *pathname) {
+int do_mkdir(char *pathname)
+{
   return vfs_mkdir(pathname);
 }
 
 //
 // close a directory
 //
-int do_closedir(int fd) {
+int do_closedir(int fd)
+{
   struct file *pfile = get_opened_file(fd);
   return vfs_closedir(pfile);
 }
@@ -211,13 +240,77 @@ int do_closedir(int fd) {
 //
 // create hard link to a file
 //
-int do_link(char *oldpath, char *newpath) {
+int do_link(char *oldpath, char *newpath)
+{
   return vfs_link(oldpath, newpath);
 }
 
 //
 // remove a hard link to a file
 //
-int do_unlink(char *path) {
+int do_unlink(char *path)
+{
   return vfs_unlink(path);
+}
+
+//
+// read current working directory
+//
+int do_read_cwd(char *buf)
+{
+  char path[MAX_PATH_LEN];
+  char temp[MAX_PATH_LEN];
+
+  // init path
+  memset(path, 0, MAX_PATH_LEN);
+  memset(temp, 0, MAX_PATH_LEN);
+
+  struct dentry *curr = current->pfiles->cwd;
+
+  // special case: root
+  if (curr == vfs_root_dentry)
+  {
+    strcpy(buf, "/");
+    return 0;
+  }
+
+  // trace back to root
+  while (curr != vfs_root_dentry && curr->parent != NULL)
+  {
+    strcpy(temp, "/");
+    strcat(temp, curr->name);
+    strcat(temp, path);
+    strcpy(path, temp);
+
+    curr = curr->parent;
+  }
+
+  strcpy(buf, path);
+  return 0;
+}
+
+//
+// change current working directory
+//
+int do_change_cwd(char *path)
+{
+  struct dentry *parent = vfs_root_dentry;
+  char miss_name[MAX_PATH_LEN];
+
+  struct dentry *dentry = lookup_final_dentry(path, &parent, miss_name);
+
+  if (!dentry)
+  {
+    sprint("do_change_cwd: path not found!\n");
+    return -1;
+  }
+
+  if (dentry->dentry_inode->type != DIR_I)
+  {
+    sprint("do_change_cwd: not a directory!\n");
+    return -1;
+  }
+
+  current->pfiles->cwd = dentry;
+  return 0;
 }

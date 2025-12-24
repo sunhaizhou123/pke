@@ -1,13 +1,26 @@
 #ifndef _PROC_FILE_H_
 #define _PROC_FILE_H_
 
-#include "spike_interface/spike_file.h"
 #include "util/types.h"
 #include "vfs.h"
 
-//
-// file operations
-//
+// Renamed from MAX_FILES to avoid conflict with spike_interface
+#define PKE_MAX_OPEN_FILES 10
+
+// data structure that manages all openned files in a PCB
+typedef struct proc_file_management_t
+{
+  struct dentry *cwd;                           // vfs dentry of current working directory
+  struct file opened_files[PKE_MAX_OPEN_FILES]; // opened files array
+  int nfiles;                                   // the number of files opened by a process
+} proc_file_management;
+
+void fs_init(void);
+proc_file_management *init_proc_file_management(void);
+void reclaim_proc_file_management(proc_file_management *pfiles);
+
+struct file *get_opened_file(int fd);
+
 int do_open(char *pathname, int flags);
 int do_read(int fd, char *buf, uint64 count);
 int do_write(int fd, char *buf, uint64 count);
@@ -24,17 +37,8 @@ int do_closedir(int fd);
 int do_link(char *oldpath, char *newpath);
 int do_unlink(char *path);
 
-void fs_init(void);
-
-// data structure that manages all openned files in a PCB
-typedef struct proc_file_management_t {
-  struct dentry *cwd;  // vfs dentry of current working directory
-  struct file opened_files[MAX_FILES];  // opened files array
-  int nfiles;  // the number of files opened by a process
-} proc_file_management;
-
-proc_file_management *init_proc_file_management(void);
-
-void reclaim_proc_file_management(proc_file_management *pfiles);
+// added @lab4_challenge1
+int do_read_cwd(char *buf);
+int do_change_cwd(char *path);
 
 #endif
